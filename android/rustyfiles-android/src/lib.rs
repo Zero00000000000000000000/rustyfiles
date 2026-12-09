@@ -194,7 +194,11 @@ fn start_app() -> anyhow::Result<()> {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 pub fn android_main(app: slint::android::AndroidApp) {
-    if let Err(error) = slint::android::init(app).and_then(|()| start_app().map_err(|e| slint::PlatformError::from(e.to_string()))) {
+    if let Err(error) = slint::android::init(app) {
+        eprintln!("RustyFiles Android platform initialization failed: {error}");
+        return;
+    }
+    if let Err(error) = start_app() {
         eprintln!("RustyFiles Android failed: {error}");
     }
 }
