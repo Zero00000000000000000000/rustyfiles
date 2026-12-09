@@ -76,13 +76,14 @@ export component MainWindow inherits Window {
                 viewport-width: 100%;
                 ListView {
                     for row in root.entries: TouchArea {
+                        id: row_touch;
                         height: 58px;
                         clicked => {
                             root.selected-path = row.path;
                             if (row.is_dir) { root.open-entry(row.path); }
                         }
                         Rectangle {
-                            background: touch-area.pressed ? #343039 : (root.selected-path == row.path ? #29252a : #191b20);
+                            background: row_touch.pressed ? #343039 : (root.selected-path == row.path ? #29252a : #191b20);
                             HorizontalLayout {
                                 padding: 9px;
                                 spacing: 10px;
