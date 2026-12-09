@@ -28,11 +28,10 @@ jobs:
           ndk-version: 30.0.16248370
       - name: Install cargo-apk2
         run: cargo install cargo-apk2 --locked
+      - name: Configure Android NDK
+        run: echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
       - name: Build APK
         working-directory: android/rustyfiles-android
-        env:
-          ANDROID_HOME: ${{ runner.temp }}/android
-          ANDROID_NDK_ROOT: ${{ runner.temp }}/android/ndk/30.0.16248370
         run: cargo apk2 build --target aarch64-linux-android --lib --release
       - uses: actions/upload-artifact@v4
         if: success()
