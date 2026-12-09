@@ -22,12 +22,14 @@ slint-build = "1.19.1"
 [package.metadata.android]
 package = "com.rustyfiles.android"
 label = "RustyFiles"
+[package.metadata.android.sdk]
 min_sdk_version = 26
 target_sdk_version = 35
 
 [[package.metadata.android.application.activity]]
 name = "android.app.NativeActivity"
-config_changes = ["orientation", "screenSize", "keyboardHidden"]
+exported = true
+config_changes = "orientation|screenSize|keyboardHidden"
 
 [[package.metadata.android.application.activity.meta_data]]
 name = "android.app.lib_name"
