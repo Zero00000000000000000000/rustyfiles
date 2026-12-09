@@ -82,6 +82,42 @@ fn safe_child(parent: &Path, name: &str) -> anyhow::Result<PathBuf> {
     Ok(parent.join(name))
 }
 
+fn copy_path(source: &Path, destination: &Path) -> anyhow::Result<()> {
+    anyhow::ensure!(!destination.exists(), "Destination already exists");
+    let metadata = fs::symlink_metadata(source)?;
+    anyhow::ensure!(!metadata.file_type().is_symlink(), "Symbolic links are not copied");
+    if metadata.is_dir() {
+        anyhow::ensure!(!destination.starts_with(source), "Cannot copy a folder into itself");
+        fs::create_dir_all(destination)?;
+        for entry in fs::read_dir(source)? {
+            let entry = entry?;
+            copy_path(&entry.path(), &destination.join(entry.file_name()))?;
+        }
+    } else {
+        if let Some(parent) = destination.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(source, destination)?;
+    }
+    Ok(())
+}
+
+fn move_path(source: &Path, destination: &Path) -> anyhow::Result<()> {
+    anyhow::ensure!(!destination.exists(), "Destination already exists");
+    match fs::rename(source, destination) {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            copy_path(source, destination)?;
+            if source.is_dir() {
+                fs::remove_dir_all(source)?;
+            } else {
+                fs::remove_file(source)?;
+            }
+            Ok(())
+        }
+    }
+}
+
 fn start_app() -> anyhow::Result<()> {
     let window = MainWindow::new()?;
     let current = std::rc::Rc::new(std::cell::RefCell::new(initial_directory()));
@@ -144,6 +180,51 @@ fn start_app() -> anyhow::Result<()> {
                 match safe_child(&current.borrow(), &name).and_then(|p| fs::create_dir_all(p).map_err(Into::into)) {
                     Ok(()) => refresh(&window, &current.borrow()),
                     Err(error) => window.set_status(format!("Create folder failed: {error}").into()),
+                }
+            }
+        });
+    }
+    {
+        let current = current.clone();
+        let window_weak = window.as_weak();
+        window.on_rename_entry(move |value, new_name| {
+            if let Some(window) = window_weak.upgrade() {
+                let source = PathBuf::from(value.to_string());
+                let result = source.parent()
+                    .ok_or_else(|| anyhow::anyhow!("Selected item has no parent"))
+                    .and_then(|parent| safe_child(parent, &new_name))
+                    .and_then(|destination| fs::rename(&source, destination).map_err(Into::into));
+                match result {
+                    Ok(()) => refresh(&window, &current.borrow()),
+                    Err(error) => window.set_status(format!("Rename failed: {error}").into()),
+                }
+            }
+        });
+    }
+    {
+        let current = current.clone();
+        let window_weak = window.as_weak();
+        window.on_copy_entry(move |value, destination| {
+            if let Some(window) = window_weak.upgrade() {
+                let source = PathBuf::from(value.to_string());
+                let destination = PathBuf::from(destination.to_string());
+                match copy_path(&source, &destination) {
+                    Ok(()) => refresh(&window, &current.borrow()),
+                    Err(error) => window.set_status(format!("Copy failed: {error}").into()),
+                }
+            }
+        });
+    }
+    {
+        let current = current.clone();
+        let window_weak = window.as_weak();
+        window.on_move_entry(move |value, destination| {
+            if let Some(window) = window_weak.upgrade() {
+                let source = PathBuf::from(value.to_string());
+                let destination = PathBuf::from(destination.to_string());
+                match move_path(&source, &destination) {
+                    Ok(()) => refresh(&window, &current.borrow()),
+                    Err(error) => window.set_status(format!("Move failed: {error}").into()),
                 }
             }
         });

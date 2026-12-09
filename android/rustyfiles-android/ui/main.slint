@@ -1,4 +1,4 @@
-import { Button, LineEdit, ListView, ScrollView, Text } from "std-widgets.slint";
+import { Button, LineEdit, ListView, ScrollView } from "std-widgets.slint";
 
 export struct FileRow {
     name: string,
@@ -17,6 +17,7 @@ export component MainWindow inherits Window {
     in-out property <string> current-path: "/";
     in-out property <string> status: "Ready";
     in-out property <string> search-query: "";
+    in-out property <string> operation-target: "";
     in-out property <[FileRow]> entries: [];
 
     callback navigate(string);
@@ -26,6 +27,9 @@ export component MainWindow inherits Window {
     callback extract(string);
     callback create-folder(string);
     callback delete-entry(string);
+    callback rename-entry(string, string);
+    callback copy-entry(string, string);
+    callback move-entry(string, string);
     callback search(string);
 
     property <string> selected-path: "";
@@ -73,17 +77,15 @@ export component MainWindow inherits Window {
             vertical-stretch: 1;
 
             ScrollView {
-                viewport-width: 100%;
                 ListView {
                     for row in root.entries: TouchArea {
-                        id: row_touch;
                         height: 58px;
                         clicked => {
                             root.selected-path = row.path;
                             if (row.is_dir) { root.open-entry(row.path); }
                         }
                         Rectangle {
-                            background: row_touch.pressed ? #343039 : (root.selected-path == row.path ? #29252a : #191b20);
+                            background: root.selected-path == row.path ? #29252a : #191b20;
                             HorizontalLayout {
                                 padding: 9px;
                                 spacing: 10px;
