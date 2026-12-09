@@ -78,15 +78,16 @@ fn refresh(window: &MainWindow, path: &Path) {
 
 fn safe_child(parent: &Path, name: &str) -> anyhow::Result<PathBuf> {
     let name = name.trim();
-    anyhow::ensure!(!name.is_empty() && !name.contains('/') && !name.contains('\\'), "Invalid file name");
+    anyhow::ensure!(!name.is_empty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\\'), "Invalid file name");
     Ok(parent.join(name))
 }
 
 fn checked_destination(source: &Path, destination: &Path) -> anyhow::Result<PathBuf> {
-    anyhow::ensure!(!destination.exists(), "Destination already exists");
+    anyhow::ensure!(fs::symlink_metadata(destination).is_err(), "Destination already exists");
     let source = fs::canonicalize(source)?;
     let parent = destination.parent()
         .ok_or_else(|| anyhow::anyhow!("Destination must have a parent folder"))?;
+    anyhow::ensure!(!destination.starts_with(&source), "Cannot copy or move a folder into itself");
     fs::create_dir_all(parent)?;
     let parent = fs::canonicalize(parent)?;
     let name = destination.file_name()
