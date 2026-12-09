@@ -25,6 +25,7 @@ jobs:
           targets: aarch64-linux-android
       - uses: android-actions/setup-android@v3
         with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
           ndk-version: 30.0.16248370
       - name: Install cargo-apk2
         run: cargo install cargo-apk2 --locked
