@@ -1,0 +1,36 @@
+[package]
+name = "rustyfiles-android"
+version = "0.1.0"
+edition = "2024"
+publish = false
+build = "build.rs"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+rf-archive = { path = "../../crates/rf-archive" }
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06", "renderer-software"] }
+
+[build-dependencies]
+slint-build = "1.19.1"
+
+[package.metadata.android]
+package = "com.rustyfiles.android"
+label = "RustyFiles"
+min_sdk_version = 26
+target_sdk_version = 35
+
+[[package.metadata.android.application.activity]]
+name = "android.app.NativeActivity"
+config_changes = ["orientation", "screenSize", "keyboardHidden"]
+
+[[package.metadata.android.application.activity.meta_data]]
+name = "android.app.lib_name"
+value = "rustyfiles_android"
+
+[[package.metadata.android.application.activity.intent_filter]]
+actions = ["android.intent.action.MAIN"]
+categories = ["android.intent.category.LAUNCHER"]
