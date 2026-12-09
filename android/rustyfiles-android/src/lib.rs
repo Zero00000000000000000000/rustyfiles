@@ -78,37 +78,60 @@ fn refresh(window: &MainWindow, path: &Path) {
 
 fn safe_child(parent: &Path, name: &str) -> anyhow::Result<PathBuf> {
     let name = name.trim();
-    anyhow::ensure!(!name.is_empty() && !name.contains('/') && !name.contains('\\'), "Invalid file name");
+    anyhow::ensure!(!name.is_empty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\\'), "Invalid file name");
     Ok(parent.join(name))
 }
 
+fn checked_destination(source: &Path, destination: &Path) -> anyhow::Result<PathBuf> {
+    anyhow::ensure!(fs::symlink_metadata(destination).is_err(), "Destination already exists");
+    let source = fs::canonicalize(source)?;
+    let parent = destination.parent()
+        .ok_or_else(|| anyhow::anyhow!("Destination must have a parent folder"))?;
+    anyhow::ensure!(!destination.starts_with(&source), "Cannot copy or move a folder into itself");
+    fs::create_dir_all(parent)?;
+    let parent = fs::canonicalize(parent)?;
+    let name = destination.file_name()
+        .ok_or_else(|| anyhow::anyhow!("Destination must have a file name"))?;
+    let destination = parent.join(name);
+    anyhow::ensure!(destination != source, "Source and destination are the same");
+    if source.is_dir() {
+        anyhow::ensure!(!destination.starts_with(&source), "Cannot copy or move a folder into itself");
+    }
+    Ok(destination)
+}
+
 fn copy_path(source: &Path, destination: &Path) -> anyhow::Result<()> {
-    anyhow::ensure!(!destination.exists(), "Destination already exists");
     let metadata = fs::symlink_metadata(source)?;
     anyhow::ensure!(!metadata.file_type().is_symlink(), "Symbolic links are not copied");
+    let destination = checked_destination(source, destination)?;
     if metadata.is_dir() {
-        anyhow::ensure!(!destination.starts_with(source), "Cannot copy a folder into itself");
-        fs::create_dir_all(destination)?;
+        fs::create_dir(&destination)?;
         for entry in fs::read_dir(source)? {
             let entry = entry?;
             copy_path(&entry.path(), &destination.join(entry.file_name()))?;
         }
     } else {
-        if let Some(parent) = destination.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::copy(source, destination)?;
+        fs::copy(source, &destination)?;
     }
     Ok(())
 }
 
 fn move_path(source: &Path, destination: &Path) -> anyhow::Result<()> {
-    anyhow::ensure!(!destination.exists(), "Destination already exists");
-    match fs::rename(source, destination) {
+    let metadata = fs::symlink_metadata(source)?;
+    anyhow::ensure!(!metadata.file_type().is_symlink(), "Symbolic links are not moved");
+    let destination = checked_destination(source, destination)?;
+    match fs::rename(source, &destination) {
         Ok(()) => Ok(()),
-        Err(_) => {
-            copy_path(source, destination)?;
-            if source.is_dir() {
+        Err(rename_error) => {
+            if let Err(copy_error) = copy_path(source, &destination) {
+                if destination.is_dir() {
+                    let _ = fs::remove_dir_all(&destination);
+                } else {
+                    let _ = fs::remove_file(&destination);
+                }
+                return Err(anyhow::anyhow!("Move failed ({rename_error}); copy fallback failed ({copy_error})"));
+            }
+            if metadata.is_dir() {
                 fs::remove_dir_all(source)?;
             } else {
                 fs::remove_file(source)?;
@@ -177,7 +200,7 @@ fn start_app() -> anyhow::Result<()> {
         let window_weak = window.as_weak();
         window.on_create_folder(move |name| {
             if let Some(window) = window_weak.upgrade() {
-                match safe_child(&current.borrow(), &name).and_then(|p| fs::create_dir_all(p).map_err(Into::into)) {
+                match safe_child(&current.borrow(), &name).and_then(|p| { anyhow::ensure!(!p.exists(), "Folder already exists"); fs::create_dir(p).map_err(Into::into) }) {
                     Ok(()) => refresh(&window, &current.borrow()),
                     Err(error) => window.set_status(format!("Create folder failed: {error}").into()),
                 }
@@ -193,7 +216,7 @@ fn start_app() -> anyhow::Result<()> {
                 let result = source.parent()
                     .ok_or_else(|| anyhow::anyhow!("Selected item has no parent"))
                     .and_then(|parent| safe_child(parent, &new_name))
-                    .and_then(|destination| fs::rename(&source, destination).map_err(Into::into));
+                    .and_then(|destination| { anyhow::ensure!(!destination.exists(), "Destination already exists"); fs::rename(&source, destination).map_err(Into::into) });
                 match result {
                     Ok(()) => refresh(&window, &current.borrow()),
                     Err(error) => window.set_status(format!("Rename failed: {error}").into()),

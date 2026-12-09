@@ -104,9 +104,24 @@ export component MainWindow inherits Window {
             }
         }
 
+        LineEdit {
+            placeholder-text: "Folder name / new name / destination path";
+            text: root.operation-target;
+            edited(value) => { root.operation-target = value; }
+        }
+
         HorizontalLayout {
             spacing: 6px;
-            Button { text: "New folder"; clicked => { root.create-folder("New folder"); } }
+            Button { text: "New folder"; enabled: root.operation-target != ""; clicked => { root.create-folder(root.operation-target); } }
+            Button { text: "Rename"; enabled: root.selected-path != "" && root.operation-target != ""; clicked => { root.rename-entry(root.selected-path, root.operation-target); } }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            Button { text: "Copy to"; enabled: root.selected-path != "" && root.operation-target != ""; clicked => { root.copy-entry(root.selected-path, root.operation-target); } }
+            Button { text: "Move to"; enabled: root.selected-path != "" && root.operation-target != ""; clicked => { root.move-entry(root.selected-path, root.operation-target); } }
+        }
+        HorizontalLayout {
+            spacing: 6px;
             Button { text: "Extract"; enabled: root.selected-path != ""; clicked => { root.extract(root.selected-path); } }
             Button { text: "Delete"; enabled: root.selected-path != ""; clicked => { root.delete-entry(root.selected-path); } }
         }

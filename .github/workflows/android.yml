@@ -2,7 +2,6 @@ name: Android (Rust + Slint)
 
 on:
   push:
-    branches: [android-port-slint]
     paths:
       - "android/rustyfiles-android/**"
       - "crates/rf-archive/**"
@@ -13,6 +12,9 @@ on:
       - "crates/rf-archive/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-arm64:
