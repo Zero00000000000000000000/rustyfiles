@@ -17,6 +17,7 @@ export component MainWindow inherits Window {
     in-out property <string> current-path: "/";
     in-out property <string> status: "Ready";
     in-out property <string> search-query: "";
+    in-out property <string> operation-target: "";
     in-out property <[FileRow]> entries: [];
 
     callback navigate(string);
@@ -26,6 +27,9 @@ export component MainWindow inherits Window {
     callback extract(string);
     callback create-folder(string);
     callback delete-entry(string);
+    callback rename-entry(string, string);
+    callback copy-entry(string, string);
+    callback move-entry(string, string);
     callback search(string);
 
     property <string> selected-path: "";
